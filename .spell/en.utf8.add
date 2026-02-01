@@ -1,0 +1,13 @@
+raylib
+raysan
+libxrandr
+libxi
+libxinerama
+libxcursor
+endif
+stdlib
+printf
+stdbool
+raymath
+fabsf
+floorf
