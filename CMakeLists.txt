@@ -20,6 +20,6 @@ file(GLOB SOURCES "src/*.c")
 
 add_executable(Match3 ${SOURCES})
 target_link_libraries(Match3 PRIVATE raylib)
-
+target_include_directories(Match3 PRIVATE ${raylib_INCLUDE_DIRS})
 target_include_directories(Match3 PRIVATE src)
 

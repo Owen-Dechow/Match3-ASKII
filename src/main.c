@@ -15,6 +15,9 @@
 #define FALL_SPEED 400
 #define MAX_SCORE_POP_UPS 10
 
+#define VIRTUAL_WIDTH 800
+#define VIRTUAL_HEIGHT 450
+
 typedef enum {
   STATE_FALLING,
   STATE_PLAY,
@@ -57,6 +60,8 @@ float fall_velocity;
 float match_timer = 0.5f;
 TileSwap tile_swap_offset;
 float delta_time = 0.1f;
+float offset_x;
+float offset_y;
 
 GameState game_state = STATE_MATCH_SHOW;
 
@@ -150,8 +155,8 @@ void init_board() {
 
   int grid_size = TILE_OFFSET * BOARD_SIZE;
 
-  grid_origin = (Vector2){(GetScreenWidth() - grid_size) / 2.0,
-                          (GetScreenHeight() - grid_size) / 2.0};
+  grid_origin = (Vector2){(VIRTUAL_WIDTH - grid_size) / 2.0,
+                          (VIRTUAL_HEIGHT - grid_size) / 2.0};
 
   find_matches();
 }
@@ -201,7 +206,7 @@ void draw_score_pop_ups() {
 void draw() {
   DrawTexturePro(background,
                  (Rectangle){0, 0, background.width, background.height},
-                 (Rectangle){0, 0, GetScreenWidth(), GetScreenHeight()},
+                 (Rectangle){0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT},
                  (Vector2){0, 0}, 0, (Color){255, 255, 255, 150});
 
   draw_tiles();
@@ -243,12 +248,24 @@ void resolve_matches() {
   match_timer = 0.1f;
 }
 
-void click() {
+Vector2 get_mouse_position() {
   Vector2 mouse = GetMousePosition();
-  int x1 = (int)floor((mouse.x - grid_origin.x) / (double)TILE_OFFSET);
-  int y1 = (int)floor((mouse.y - grid_origin.y) / (double)TILE_OFFSET);
+  mouse.x =
+      (mouse.x - offset_x) / (GetScreenWidth() - offset_x * 2) * VIRTUAL_WIDTH;
 
-  if (x1 < 0 || x1 > BOARD_SIZE || y1 < 0 || y1 > BOARD_SIZE) {
+  mouse.y = (mouse.y - offset_y) / (GetScreenHeight() - offset_y * 2) *
+            VIRTUAL_HEIGHT;
+
+  return mouse;
+}
+
+void click() {
+  Vector2 mouse = get_mouse_position();
+
+  int x1 = (int)floor((mouse.x - grid_origin.x) / (float)TILE_OFFSET);
+  int y1 = (int)floor((mouse.y - grid_origin.y) / (float)TILE_OFFSET);
+
+  if (x1 < 0 || x1 >= BOARD_SIZE || y1 < 0 || y1 >= BOARD_SIZE) {
     selected_tile = (Vector2){-1, -1};
     return;
   }
@@ -395,13 +412,14 @@ void release_assets() {
 }
 
 int main(void) {
-  const int screen_width = 800;
-  const int screen_height = 450;
+  SetConfigFlags(FLAG_WINDOW_RESIZABLE);
 
-  InitWindow(screen_width, screen_height, "RAYLIB 2D ASKII MATCH ");
+  InitWindow(VIRTUAL_WIDTH, VIRTUAL_HEIGHT, "RAYLIB 2D ASKII MATCH ");
   InitAudioDevice();
 
   load_assets();
+
+  RenderTexture2D target = LoadRenderTexture(VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
 
   srand(time(NULL));
   init_board();
@@ -416,9 +434,32 @@ int main(void) {
     delta_time = GetFrameTime();
     step();
 
-    BeginDrawing();
+    BeginTextureMode(target);
     ClearBackground(BLACK);
     draw();
+
+    EndTextureMode();
+
+    float scale_x = (float)GetScreenWidth() / VIRTUAL_WIDTH;
+    float scale_y = (float)GetScreenHeight() / VIRTUAL_HEIGHT;
+    float scale =
+        (scale_x < scale_y) ? scale_x : scale_y; // preserve aspect ratio
+
+    int scaled_width = VIRTUAL_WIDTH * scale;
+    int scaled_height = VIRTUAL_HEIGHT * scale;
+
+    offset_x = (GetScreenWidth() - scaled_width) / 2.0;
+    offset_y = (GetScreenHeight() - scaled_height) / 2.0;
+
+    BeginDrawing();
+    ClearBackground(BLACK);
+
+    // Draw the scaled texture
+    DrawTexturePro(
+        target.texture,
+        (Rectangle){0, 0, VIRTUAL_WIDTH, -VIRTUAL_HEIGHT}, // flip vertically
+        (Rectangle){offset_x, offset_y, scaled_width, scaled_height},
+        (Vector2){0, 0}, 0.0f, WHITE);
 
     EndDrawing();
   }
